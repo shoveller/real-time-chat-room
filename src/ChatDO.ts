@@ -4,6 +4,10 @@ import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../drizzle/migrations';
 import { messages } from './db/schema';
+import { lt } from 'drizzle-orm';
+
+const ONE_MINUTE = 60_000;
+const FIVE_MINUTE = 5 * ONE_MINUTE;
 
 export class ChatDO extends DurableObject {
 	db: DrizzleSqliteDODatabase;
@@ -14,7 +18,28 @@ export class ChatDO extends DurableObject {
 
 		void ctx.blockConcurrencyWhile(async () => {
 			migrate(this.db, migrations);
+
+			const alarm = await ctx.storage.getAlarm()
+			if (alarm === null) {
+				await ctx.storage.setAlarm(Date.now() + ONE_MINUTE)
+			}
 		});
+	}
+
+	async alarm() {
+		try {
+			const expirationTime = new Date(
+				Date.now() - FIVE_MINUTE
+			);
+
+			await this.db
+				.delete(messages)
+				.where(lt(messages.createdAt, expirationTime));
+		} finally {
+			await this.ctx.storage.setAlarm(
+				Date.now() + ONE_MINUTE
+			);
+		}
 	}
 
 	// fetch 메소드는 DO를 서버처럼 쓸수 있게 한다
