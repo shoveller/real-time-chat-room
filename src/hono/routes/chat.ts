@@ -2,10 +2,6 @@ import { OpenAPIHono, z } from '@hono/zod-openapi'
 
 export const chatRoutes = new OpenAPIHono<{ Bindings: Env }>()
 
-const roomParamsSchema = z.object({
-	roomId: z.string().meta({ description: '채팅방 아이디' })
-})
-
 // 웹소켓 전용 엔드포인트를 만들어야 웹소켓을 문서화할수 있다.
 chatRoutes.get('/:roomId/ws', async (c) => {
 	const roomId = c.req.param('roomId')
@@ -27,7 +23,9 @@ chatRoutes.openAPIRegistry.registerPath({
 	path: '/{roomId}/ws',
 	summary: '채팅방 WebSocket 연결',
 	request: {
-		params: roomParamsSchema,
+		params: z.object({
+			roomId: z.string().meta({ description: '채팅방 아이디' })
+		}),
 		headers: z.object({
 			Upgrade: z.literal('websocket')
 		})
