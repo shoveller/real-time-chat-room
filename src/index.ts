@@ -52,6 +52,10 @@ app.get('/', (c) => {
 					messages.append(item)
 				}
 
+				function renderMessage(message) {
+					addMessage(message.senderId + ': ' + message.content)
+				}
+
 				connectionForm.addEventListener('submit', (event) => {
 					event.preventDefault()
 					socket?.close()
@@ -62,6 +66,7 @@ app.get('/', (c) => {
 					const url = protocol + '//' + location.host + '/chat/' + encodeURIComponent(roomId) + '/ws?nickname=' + encodeURIComponent(nickname)
 
 					status.textContent = 'Connecting...'
+					messages.replaceChildren()
 					socket = new WebSocket(url)
 					socket.addEventListener('open', () => {
 						status.textContent = 'Connected to room: ' + roomId
@@ -69,7 +74,18 @@ app.get('/', (c) => {
 						sendButton.disabled = false
 						messageInput.focus()
 					})
-					socket.addEventListener('message', (event) => addMessage('Received: ' + event.data))
+					socket.addEventListener('message', (event) => {
+						const data = JSON.parse(event.data)
+
+						if (data.type === 'sync') {
+							messages.replaceChildren()
+							data.messages.forEach(renderMessage)
+						}
+
+						if (data.type === 'append') {
+							renderMessage(data.message)
+						}
+					})
 					socket.addEventListener('close', () => {
 						status.textContent = 'Disconnected'
 						messageInput.disabled = true
@@ -86,7 +102,6 @@ app.get('/', (c) => {
 
 					const message = messageInput.value
 					socket.send(message)
-					addMessage('Sent: ' + message)
 					messageInput.value = ''
 				})
 			</script>
